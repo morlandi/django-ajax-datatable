@@ -599,9 +599,10 @@ In this case, if the user inputs "aaa + bbb", the following search will be issue
 
     Q("aaa") | Q("bbb")
 
-This works for text search on both global and columns filters.
+This works for text, date and datetime columns in both global and column filters.
+For date and datetime columns, each valid date matches the whole day.
 
-TODO: test with dates, choices and autofilter.
+TODO: test with choices and autofilter.
 
 
 Computed (placeholder) columns
