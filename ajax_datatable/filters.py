@@ -1,4 +1,3 @@
-import datetime
 from django.db.models import Q
 from django.db import models
 from .utils import parse_date
@@ -8,7 +7,7 @@ def build_column_filter(column_name, column_obj, column_spec, search_value, glob
     search_filter = None
 
     # v4.0.2: we now accept multiple search values (to be ORed),
-    # now implemented for text search: "aaa+bbb" --> Q("aaa") | Q("bbb")
+    # for example, in text search: "aaa+bbb" --> Q("aaa") | Q("bbb")
     # TODO: check what happens with "choices"
 
     # if type(column_obj.model_field) == fields.CharField:
@@ -30,31 +29,20 @@ def build_column_filter(column_name, column_obj, column_spec, search_value, glob
 
     elif isinstance(column_obj.model_field, (models.DateTimeField, models.DateField)):
 
-        # try:
-        #     import ipdb; ipdb.set_trace()
-        #     parsed_date = parse_date(search_value)
-        #     date_range = [parsed_date.isoformat(), parsed_date.isoformat()]
-        #     query_param_name = column_obj.get_field_search_path()
-        #     if isinstance(column_obj.model_field, models.DateTimeField):
-        #         search_filter = Q(**{query_param_name + '__date__range': date_range})
-        #     else:
-        #         search_filter = Q(**{query_param_name + '__range': date_range})
-        # except ValueError:
-        #     pass
+        values = search_value if isinstance(search_value, list) else [search_value]
+        dates = []
+        for value in values:
+            try:
+                dates.append(parse_date(value))
+            except ValueError:
+                # A non-date term can still match another column in a global search.
+                continue
 
-        try:
-            parsed_date = parse_date(search_value)
-        except ValueError:
-            # when the value entered so far is not a valid date,
-            # let's clear the table content to give a feedback to the user
-            parsed_date = datetime.date(1,1,1)
-        date_range = [parsed_date.isoformat(), parsed_date.isoformat()]
         query_param_name = column_obj.get_field_search_path()
         if isinstance(column_obj.model_field, models.DateTimeField):
-            search_filter = Q(**{query_param_name + '__date__range': date_range})
-        else:
-            search_filter = Q(**{query_param_name + '__range': date_range})
-
+            query_param_name += '__date'
+        # An empty list matches no rows when none of the terms are valid dates.
+        search_filter = Q(**{query_param_name + '__in': dates})
 
     # elif isinstance(column_obj.model_field, models.ManyToManyField):
     #     # query_param_name = column_obj.get_field_search_path()
